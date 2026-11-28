@@ -1,0 +1,163 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>マイフォト・パズル iPhone対応版</title><style>
+:root{font-family:system-ui,'Noto Sans JP',sans-serif;color:#eaf1ff;background:#0b1222}*{box-sizing:border-box}body{margin:0}header{padding:20px 24px;background:#141e34;border-bottom:1px solid #2d3c58}h1{font-size:24px;margin:0 0 5px}p{margin:0;color:#a9bad5;font-size:13px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;max-width:1450px;margin:auto;padding:20px}.panel{background:#151f35;border:1px solid #2c3a55;border-radius:16px;padding:16px}.controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-bottom:16px}label{font-size:13px;color:#b6c8e2;display:grid;gap:6px}select,input::file-selector-button,button{border:1px solid #405375;background:#243551;color:#fff;border-radius:9px;padding:10px 12px;font-size:14px}input[type=file]{max-width:220px;font-size:12px}button{cursor:pointer;font-weight:700}button.primary{background:#526eff;border-color:#526eff}button:disabled{opacity:.45;cursor:default}.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}.stat{background:#202e49;border-radius:10px;padding:9px 14px;font-size:13px}.stat strong{font-size:19px;color:white}.play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.play h2,.side h2{font-size:15px;margin:0 0 10px}.board,.tray{position:relative;width:100%;aspect-ratio:4/3;border-radius:10px;overflow:visible;background:#0b1427;border:2px solid #3a4c70;touch-action:pan-y}.board{background-color:#0b1427}.tray{background:repeating-linear-gradient(45deg,#111d32,#111d32 12px,#142139 12px,#142139 24px)}.cell{position:absolute;border:1px dashed #506384;background:#26364e35}.piece{position:absolute;cursor:grab;touch-action:none;user-select:none;filter:drop-shadow(0 2px 3px #0008);box-sizing:border-box;overflow:visible;transform-origin:center;transition:box-shadow .15s}.piece{will-change:transform,left,top}button{touch-action:manipulation} .controls input,.controls select,.controls button{min-height:44px}.piece.selected{filter:drop-shadow(0 0 5px #ffcd65);z-index:10!important}.piece.locked{touch-action:pan-y;cursor:default;border:1px solid #ffffff30;filter:none}.piece:not(.locked):active{cursor:grabbing}.hint{font-size:12px;color:#9fb4d5;margin-top:9px;line-height:1.6}.preview{width:100%;aspect-ratio:4/3;object-fit:contain;background:#0b1427;border-radius:10px;border:1px solid #3a4c70}.preview-top{margin-bottom:16px;padding:12px;background:#101b30;border:1px solid #33435d;border-radius:12px}.preview-top h2{font-size:15px;margin:0 0 8px}.preview-top .preview{display:block;width:100%;height:clamp(110px,20vw,210px);aspect-ratio:auto;object-fit:contain}.side{display:flex;flex-direction:column;gap:16px}.score{width:100%;border-collapse:collapse;font-size:13px}.score td,.score th{padding:8px 4px;border-bottom:1px solid #33435d;text-align:left}.score th{color:#a9bad5;font-weight:500}.notice{color:#7ef0bc;font-weight:700;min-height:23px;margin-top:10px}.empty{display:grid;place-items:center;height:100%;text-align:center;color:#9fb4d5;padding:12px}.rotate{display:flex;gap:8px;margin-top:10px}.rotate button{flex:1}@media(max-width:1000px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}}@media(max-width:620px){.layout{padding:10px}.panel{padding:12px}.play{grid-template-columns:1fr}.side{grid-template-columns:1fr}header{padding:16px}.board,.tray{max-height:none}}
+
+.preview-top .preview{cursor:zoom-in;touch-action:manipulation}
+.preview-zoom{position:fixed;inset:0;z-index:99999;background:rgba(3,8,19,.94);display:none;align-items:center;justify-content:center;padding:65px 12px 20px}
+.preview-zoom.open{display:flex}
+.preview-zoom img{max-width:96vw;max-height:calc(100dvh - 100px);object-fit:contain;border-radius:8px}
+.preview-zoom button{position:absolute;right:14px;top:14px;font-size:18px;min-width:48px;min-height:48px}
+/* Allow ordinary page scrolling outside draggable pieces on iPhone. */
+html,body{overflow-x:hidden;overscroll-behavior-y:auto;-webkit-overflow-scrolling:touch}
+.board,.tray{touch-action:pan-y}
+.piece.locked{touch-action:pan-y}
+ .rotate-outside{margin:0 0 16px;padding:0 2px}.rotate-outside button{min-height:44px}
+</style></head><body><header><h1>🧩 マイフォト・パズル</h1><p>好きな画像をパズルにして、最速クリアを目指そう！</p></header><main class="layout"><section class="panel"><div class="controls"><label>画像を選択<input id="file" type="file" accept="image/*"></label><label>ピース数<select id="count"><option>20</option><option>30</option><option>40</option><option>50</option></select></label><label>ピースの向き<select id="rotation"><option value="fixed">固定</option><option value="rotate">4方向に回転</option></select></label><button class="primary" id="start">ゲーム開始 / やり直し</button></div><div class="stats"><div class="stat">経過時間：<strong id="time">00:00.0</strong></div><div class="stat">完成：<strong id="progress">0 / 20</strong></div><div class="stat">ベスト：<strong id="best">--:--.-</strong></div></div><section class="preview-top"><h2>完成図（タップで拡大）</h2><img class="preview" id="preview" alt="完成イメージ"></section><div class="rotate rotate-outside"><button id="left" disabled>↶ 左に90°回転</button><button id="right" disabled>↷ 右に90°回転</button></div><div class="play"><div><h2>完成ボード</h2><div id="board" class="board"><div class="empty">画像を選んで「ゲーム開始」を押してください</div></div></div><div><h2>ピース置き場</h2><div id="tray" class="tray"></div><div class="hint">ピースをドラッグして左のボードへ移動。正しい位置・向きなら自動的に確定します。回転モードではピースをタップして選択し、ダブルクリック（iPhoneはダブルタップ）、回転ボタン、またはキーボードの ← → キーで回転できます。</div></div></div><div class="notice" id="notice" aria-live="polite"></div></section><aside class="side"><section class="panel"><h2>🏆 ハイスコア</h2><div class="hint" style="margin:0 0 8px">各ピース数 × 回転モードの最速記録</div><table class="score"><thead><tr><th>ピース</th><th>固定</th><th>回転あり</th></tr></thead><tbody id="scores"></tbody></table><div class="hint">記録はこのブラウザに保存されます。</div></section></aside></main><div class="preview-zoom" id="previewZoom" role="dialog" aria-modal="true" aria-label="完成図の拡大表示"><button id="closeZoom" type="button" aria-label="閉じる">✕ 閉じる</button><img id="zoomImage" alt="完成図の拡大画像"></div><script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),board=$('board'),tray=$('tray'),NS='http://www.w3.org/2000/svg';
+let sourceCanvas=null,puzzleCanvas=null,src='',pieces=[],selected=null,started=0,elapsed=0,timer=null,finished=false,drag=null,cols=5,rows=4,n=20,mode='fixed',ratio=4/3,edgesH=[],edgesV=[];
+const scoreKey='my-photo-puzzle-v1';let scores={};try{scores=JSON.parse(localStorage.getItem(scoreKey)||'{}')}catch{}
+function fmt(ms){if(ms==null)return '--:--.-';let t=Math.floor(ms/100),s=Math.floor(t/10);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')+'.'+t%10}
+function scoreId(){return n+'-'+mode}
+function renderScores(){let h='';for(const k of [20,30,40,50])h+=`<tr><td>${k}</td><td>${fmt(scores[k+'-fixed'])}</td><td>${fmt(scores[k+'-rotate'])}</td></tr>`;$('scores').innerHTML=h;$('best').textContent=fmt(scores[scoreId()])}
+function tick(){$('time').textContent=fmt(finished?elapsed:Date.now()-started)}
+function dims(){return {w:board.clientWidth,h:board.clientHeight,tw:tray.clientWidth,th:tray.clientHeight}}
+function select(p){if(selected)selected.el.classList.remove('selected');selected=p;if(p&&!p.locked)p.el.classList.add('selected');$('left').disabled=$('right').disabled=!p||p.locked||mode==='fixed'}
+// A shared edge is drawn once in its canonical direction, ensuring neighboring tabs fit perfectly.
+function edge(sign){if(!sign)return 'l 100 0';const s=sign;return `l 30 0 C 36 0 37 ${-s*5} 35 ${-s*10} C 30 ${-s*26} 41 ${-s*29} 50 ${-s*29} C 59 ${-s*29} 70 ${-s*26} 65 ${-s*10} C 63 ${-s*5} 64 0 70 0 L 100 0`}
+function shape(c,r){const top=r?edgesH[r-1][c]:0,right=c<cols-1?edgesV[r][c]:0,bottom=r<rows-1?-edgesH[r][c]:0,left=c?-edgesV[r][c-1]:0;
+// Top and bottom travel in opposite directions; right and left likewise.
+return `M 20 20 ${edge(top)} ${' '} ${edge(right).replace(/^l 30 0/,'l 30 0')} ${edge(bottom)} ${edge(left)} Z`;
+}
+// Trace edges by rotating the local coordinate frame at each corner.
+function pathFor(c,r){const t=r?edgesH[r-1][c]:0,rt=c<cols-1?edgesV[r][c]:0,b=r<rows-1?-edgesH[r][c]:0,l=c?-edgesV[r][c-1]:0;
+return `M20 20 ${edge(t)} a 0 0 0 0 0 0` // removed by replacement below
+}
+function actualPath(c,r){const t=r?edgesH[r-1][c]:0,rt=c<cols-1?edgesV[r][c]:0,b=r<rows-1?-edgesH[r][c]:0,l=c?-edgesV[r][c-1]:0;
+return `M20 20 ${edge(t)} ${edge(rt).replace(/^/, ' ')} ${edge(b)} ${edge(l)} Z`;
+}
+function segment(sign,orientation){const base=sign?`l30 0 C36 0 37 ${-sign*5} 35 ${-sign*10} C30 ${-sign*26} 41 ${-sign*29} 50 ${-sign*29} C59 ${-sign*29} 70 ${-sign*26} 65 ${-sign*10} C63 ${-sign*5} 64 0 70 0 L100 0`:'l100 0';return base}
+function makePath(c,r){const t=r?edgesH[r-1][c]:0,rt=c<cols-1?edgesV[r][c]:0,b=r<rows-1?-edgesH[r][c]:0,l=c?-edgesV[r][c-1]:0;
+// Each side uses a translated/rotated path, with its outward normal pointing up.
+return `M20 20 ${segment(t)} l0 0 ${''}`;}
+function buildPath(c,r){const t=r?edgesH[r-1][c]:0,rt=c<cols-1?edgesV[r][c]:0,b=r<rows-1?-edgesH[r][c]:0,l=c?-edgesV[r][c-1]:0;
+const side=(s,dir)=>{let points=[];const v=(u,v)=>dir===0?[20+u,20+v]:dir===1?[120-v,20+u]:dir===2?[120-u,120-v]:[20+v,120-u];const out=[];function coord(u,v){return v===undefined?'':v} // use transformed cubic commands
+const line=(u,v)=>{let q=v===undefined?null:v;return q};
+const P=(u,v)=>v===undefined?'':v;
+const pt=(u,v)=>v===undefined?'':v;
+const a=v(30,0),bb=v(36,0),cc=v(37,-s*5),dd=v(35,-s*10),ee=v(30,-s*26),ff=v(41,-s*29),gg=v(50,-s*29),hh=v(59,-s*29),ii=v(70,-s*26),jj=v(65,-s*10),kk=v(63,-s*5),ll=v(64,0),mm=v(70,0),nn=v(100,0);
+const f=q=>q[0].toFixed(2)+' '+q[1].toFixed(2);
+if(!s)return 'L'+f(nn);
+return `L${f(a)} C${f(bb)} ${f(cc)} ${f(dd)} C${f(ee)} ${f(ff)} ${f(gg)} C${f(hh)} ${f(ii)} ${f(jj)} C${f(kk)} ${f(ll)} ${f(mm)} L${f(nn)}`};
+return 'M20 20 '+side(t,0)+' '+side(rt,1)+' '+side(b,2)+' '+side(l,3)+' Z';}
+function createSVG(p){
+ // iPhone Safari: pre-render each piece to a small canvas instead of
+ // embedding the same photograph in 20-50 SVG <image> nodes.
+ const canvas=document.createElement('canvas');canvas.width=210;canvas.height=210;
+ canvas.className='piece';canvas.setAttribute('aria-label',`ピース ${p.r*cols+p.c+1}`);
+ const ctx=canvas.getContext('2d');if(!ctx||!puzzleCanvas)throw Error('ピースの描画に失敗しました');
+ ctx.scale(1.5,1.5);
+ const path=new Path2D(buildPath(p.c,p.r));
+ ctx.save();ctx.clip(path);
+ ctx.drawImage(puzzleCanvas,20-p.c*100,20-p.r*100,cols*100,rows*100);
+ ctx.restore();ctx.strokeStyle='#f3f6ff';ctx.lineWidth=1.5;ctx.lineJoin='round';ctx.stroke(path);
+ p.el=canvas;setupDrag(p);
+}
+function updatePiece(p){const d=dims(),w=d.w/cols,h=d.h/rows,host=p.inBoard?board:tray;p.el.style.width=w*1.4+'px';p.el.style.height=h*1.4+'px';p.el.style.left=p.x-w*.2+'px';p.el.style.top=p.y-h*.2+'px';p.el.style.transform=`rotate(${p.rot*90}deg)`;if(p.el.parentElement!==host)host.appendChild(p.el)}
+function rotate(delta){if(!selected||selected.locked||mode==='fixed')return;selected.rot=(selected.rot+delta+4)%4;updatePiece(selected);tryLock(selected)}
+function tryLock(p){if(!p.inBoard||p.locked)return;const d=dims(),w=d.w/cols,h=d.h/rows;if(Math.abs(p.x-p.c*w)<w*.3&&Math.abs(p.y-p.r*h)<h*.3&&p.rot===0){p.x=p.c*w;p.y=p.r*h;p.locked=true;p.el.classList.add('locked');p.el.style.zIndex='1';updatePiece(p);if(selected===p)select(null);const done=pieces.filter(q=>q.locked).length;$('progress').textContent=done+' / '+n;if(done===n){finished=true;elapsed=Date.now()-started;clearInterval(timer);tick();const key=scoreId(),record=!scores[key]||elapsed<scores[key];if(record){scores[key]=elapsed;try{localStorage.setItem(scoreKey,JSON.stringify(scores))}catch{}}renderScores();$('notice').textContent='🎉 完成！ '+fmt(elapsed)+(record?'　🏆 新記録！':'')}}}
+function movePiece(p,x,y,inBoard){const d=dims(),w=d.w/cols,h=d.h/rows;p.inBoard=inBoard;p.x=Math.max(0,Math.min((inBoard?d.w:d.tw)-w,x));p.y=Math.max(0,Math.min((inBoard?d.h:d.th)-h,y));updatePiece(p)}
+// Dragging uses document-level pointer events and a fixed-position element.
+// No DOM reparenting or snapping is performed during pointer movement.
+let pendingPointer=null,dragFrame=0;
+function drawDrag(){dragFrame=0;if(!drag||!pendingPointer)return;const e=pendingPointer,p=drag.p;
+ p.el.style.left=(e.x-drag.offsetX)+'px';p.el.style.top=(e.y-drag.offsetY)+'px';
+}
+let lastTapPiece=null,lastTapTime=0,lastTapX=0,lastTapY=0;
+function setupDrag(p){
+ p.el.addEventListener('dblclick',e=>{
+  e.preventDefault();e.stopPropagation();
+  if(e.pointerType==='touch')return;
+  if(!p.locked&&mode==='rotate'&&started&&!finished){select(p);rotate(1)}
+ });
+ p.el.addEventListener('pointerdown',e=>{
+ if(p.locked||finished||!started)return;
+ e.preventDefault();select(p);
+ // iPhone Safari: recognize a second tap without relying on dblclick.
+ if(e.pointerType==='touch' && mode==='rotate'){
+  const now=Date.now();
+  if(lastTapPiece===p && now-lastTapTime<380 && Math.hypot(e.clientX-lastTapX,e.clientY-lastTapY)<32){
+   lastTapPiece=null;lastTapTime=0;rotate(1);
+  }else{lastTapPiece=p;lastTapTime=now;lastTapX=e.clientX;lastTapY=e.clientY}
+ }
+ const rect=p.el.getBoundingClientRect();
+ drag={p,id:e.pointerId,offsetX:e.clientX-rect.left,offsetY:e.clientY-rect.top};
+ p.el.style.width=rect.width+'px';p.el.style.height=rect.height+'px';
+ p.el.style.position='fixed';p.el.style.left=rect.left+'px';p.el.style.top=rect.top+'px';
+ p.el.style.zIndex='1000';document.body.appendChild(p.el);
+ pendingPointer={x:e.clientX,y:e.clientY};
+});}
+document.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ e.preventDefault();pendingPointer={x:e.clientX,y:e.clientY};
+ if(!dragFrame)dragFrame=requestAnimationFrame(drawDrag);
+},{passive:false});
+function endDrag(e){if(!drag||e.pointerId!==drag.id)return;
+ if(dragFrame){cancelAnimationFrame(dragFrame);dragFrame=0}
+ const {p,offsetX,offsetY}=drag;drag=null;pendingPointer=null;
+ const b=board.getBoundingClientRect(),t=tray.getBoundingClientRect();
+ const cx=e.clientX,cy=e.clientY;
+ const onBoard=cx>=b.left&&cx<=b.right&&cy>=b.top&&cy<=b.bottom;
+ const target=onBoard?b:t;
+ const d=dims(),w=d.w/cols,h=d.h/rows;
+ // Convert the visible SVG top-left into the logical cell position.
+ p.inBoard=onBoard;
+ p.x=Math.max(0,Math.min(target.width-w,cx-offsetX-target.left+w*.2));
+ p.y=Math.max(0,Math.min(target.height-h,cy-offsetY-target.top+h*.2));
+ p.el.style.position='absolute';p.el.style.zIndex='5';
+ updatePiece(p);tryLock(p);
+}
+document.addEventListener('pointerup',endDrag);
+document.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)endDrag(e)});
+function fitBoard(){for(const el of [board,tray])el.style.aspectRatio=String(ratio);if(pieces.length){const d=dims(),w=d.w/cols,h=d.h/rows;for(const p of pieces){if(p.locked){p.x=p.c*w;p.y=p.r*h}else{p.x=Math.max(0,Math.min(p.x,(p.inBoard?d.w:d.tw)-w));p.y=Math.max(0,Math.min(p.y,(p.inBoard?d.h:d.th)-h))}updatePiece(p)}}}
+// Choose a factor pair that best matches the photo aspect ratio.
+// The board is then cropped to that grid ratio so every cell is square.
+function chooseGrid(count,aspect){let best=null,score=Infinity;for(let c=2;c<=count/2;c++){if(count%c)continue;const r=count/c;const penalty=Math.abs(Math.log((c/r)/aspect));if(penalty<score){score=penalty;best=[c,r]}}return best||[5,count/5]}
+function prepareSquarePieces(){
+ const sourceRatio=sourceCanvas.width/sourceCanvas.height;
+ [cols,rows]=chooseGrid(n,sourceRatio);
+ ratio=cols/rows;
+ const sw=sourceCanvas.width,sh=sourceCanvas.height;
+ let sx=0,sy=0,cw=sw,ch=sh;
+ if(sw/sh>ratio){cw=sh*ratio;sx=(sw-cw)/2}else{ch=sw/ratio;sy=(sh-ch)/2}
+ const canvas=document.createElement('canvas');canvas.width=cols*160;canvas.height=rows*160;
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('画像の加工に失敗しました');
+ ctx.drawImage(sourceCanvas,sx,sy,cw,ch,0,0,canvas.width,canvas.height);
+ puzzleCanvas=canvas;$('preview').src=canvas.toDataURL('image/jpeg',0.85);
+}
+function start(){if(!src){$('notice').textContent='最初に画像を選んでください。';return}clearInterval(timer);started=0;n=Number($('count').value);mode=$('rotation').value;prepareSquarePieces();pieces=[];selected=null;finished=false;drag=null;board.innerHTML='';tray.innerHTML='';$('notice').textContent='ピースを準備しています…';$('progress').textContent='0 / '+n;$('time').textContent='00:00.0';$('left').disabled=$('right').disabled=true;fitBoard();
+edgesH=Array.from({length:rows-1},()=>Array.from({length:cols},()=>Math.random()<.5?1:-1));edgesV=Array.from({length:rows},()=>Array.from({length:cols-1},()=>Math.random()<.5?1:-1));
+const d=dims(),w=d.w/cols,h=d.h/rows;for(let i=0;i<n;i++){const cell=document.createElement('div');cell.className='cell';Object.assign(cell.style,{left:(i%cols)*w+'px',top:Math.floor(i/cols)*h+'px',width:w+'px',height:h+'px'});board.appendChild(cell)}
+const order=Array.from({length:n},(_,i)=>i);for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}order.forEach((index,slot)=>{const p={c:index%cols,r:Math.floor(index/cols),x:(slot%cols)*w,y:Math.floor(slot/cols)*h,inBoard:false,rot:mode==='rotate'?Math.floor(Math.random()*4):0,locked:false};createSVG(p);pieces.push(p);updatePiece(p)});started=Date.now();$('notice').textContent='ゲーム開始！ ピースを動かしてください。';renderScores();timer=setInterval(tick,100)}
+$('file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+ $('notice').textContent='画像を読み込み中です…';
+ const reader=new FileReader();reader.onerror=()=>{$('notice').textContent='画像を読み込めませんでした。別の画像をお試しください。'};
+ reader.onload=()=>{const img=new Image();img.onerror=()=>{$('notice').textContent='画像の形式に対応していません。JPEGまたはPNGをお試しください。'};
+ img.onload=()=>{try{
+  // Mobile browsers can fail when dozens of SVG pieces embed a full-resolution photo.
+  // Downscale once before creating pieces, preserving aspect ratio.
+  const maxSide=1200,scale=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('画像処理を利用できません');ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  sourceCanvas=canvas;src=canvas.toDataURL('image/jpeg',0.86);ratio=img.naturalWidth/img.naturalHeight;
+  $('preview').src=src;$('notice').textContent='画像を読み込みました。難易度を選び「ゲーム開始」を押してください。';
+  if(!started)board.innerHTML='<div class="empty">設定を選んで「ゲーム開始」を押してください</div>';
+ }catch(err){console.error(err);$('notice').textContent='画像の処理に失敗しました。JPEGまたはPNGをお試しください。'}};
+ img.src=reader.result};reader.readAsDataURL(f);
+});
+$('preview').addEventListener('click',()=>{const src=$('preview').getAttribute('src');if(!src)return;$('zoomImage').src=src;$('previewZoom').classList.add('open');});
+$('closeZoom').addEventListener('click',()=>{$('previewZoom').classList.remove('open')});
+$('previewZoom').addEventListener('click',e=>{if(e.target===$('previewZoom'))$('previewZoom').classList.remove('open')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('previewZoom').classList.remove('open')});
+$('start').addEventListener('click',()=>{try{start()}catch(err){console.error(err);$('notice').textContent='開始時にエラーが発生しました: '+(err.message||err);}});$('left').addEventListener('click',()=>rotate(-1));$('right').addEventListener('click',()=>rotate(1));document.addEventListener('keydown',e=>{if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&selected){e.preventDefault();rotate(e.key==='ArrowLeft'?-1:1)}});$('count').addEventListener('change',()=>{n=Number($('count').value);renderScores()});$('rotation').addEventListener('change',()=>{mode=$('rotation').value;renderScores()});window.addEventListener('resize',fitBoard);renderScores();
+})();
+</script></body></html>
